@@ -338,6 +338,10 @@ class StreamingTranscriptionService {
                 transcribeIntervalSeconds: TranscribeCppModelCatalog.artifact(for: model.name)?.streamingIntervalSeconds ?? 1.0
             )
         }
+        if model.provider == .custom {
+            // Batch-only endpoint: preview by re-sending recent audio, finalize with one upload.
+            return CustomEndpointPreviewStreamingProvider()
+        }
         guard let cloudProvider = CloudProviderRegistry.provider(for: model.provider),
             let streamingProvider = cloudProvider.makeStreamingProvider(vocabulary: vocabulary)
         else {
