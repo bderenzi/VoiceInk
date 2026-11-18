@@ -181,6 +181,7 @@ struct CustomTranscriptionModelEditorPanel: View {
     @State private var apiKey = ""
     @State private var modelName = ""
     @State private var isMultilingual = true
+    @State private var isLivePreviewEnabled = false
     @State private var validationErrors: [String] = []
     @State private var isSaving = false
     @State private var connectionTest: ConnectionTestState = .idle
@@ -240,6 +241,7 @@ struct CustomTranscriptionModelEditorPanel: View {
                             CustomModelTextField(
                                 label: "Model Name", placeholder: "gpt-4o-mini-transcribe", text: $modelName)
                             CustomModelToggleRow(title: "Multilingual Model", isOn: $isMultilingual)
+                            CustomModelLivePreviewToggleRow(isOn: $isLivePreviewEnabled)
                             ConnectionTestRow(
                                 state: connectionTest, isDisabled: !canTestConnection, action: runConnectionTest)
                         }
@@ -290,12 +292,14 @@ struct CustomTranscriptionModelEditorPanel: View {
             apiKey = APIKeyManager.shared.getCustomModelAPIKey(forModelId: editingModel.id) ?? ""
             modelName = editingModel.modelName
             isMultilingual = editingModel.isMultilingualModel
+            isLivePreviewEnabled = editingModel.isLivePreviewEnabled
         } else {
             displayName = ""
             apiEndpoint = "https://api.openai.com/v1/audio/transcriptions"
             apiKey = ""
             modelName = "gpt-4o-mini-transcribe"
             isMultilingual = true
+            isLivePreviewEnabled = false
         }
 
         validationErrors = []
@@ -333,7 +337,8 @@ struct CustomTranscriptionModelEditorPanel: View {
                 description: "Custom transcription model",
                 apiEndpoint: trimmedEndpoint,
                 modelName: trimmedModelName,
-                isMultilingual: isMultilingual
+                isMultilingual: isMultilingual,
+                isLivePreviewEnabled: isLivePreviewEnabled
             )
 
             guard customModelManager.updateCustomModel(updatedModel, apiKey: trimmedKey) else {
@@ -348,7 +353,8 @@ struct CustomTranscriptionModelEditorPanel: View {
                 description: "Custom transcription model",
                 apiEndpoint: trimmedEndpoint,
                 modelName: trimmedModelName,
-                isMultilingual: isMultilingual
+                isMultilingual: isMultilingual,
+                isLivePreviewEnabled: isLivePreviewEnabled
             )
 
             guard customModelManager.addCustomModel(customModel, apiKey: trimmedKey) else {
@@ -732,6 +738,29 @@ private struct CustomModelToggleRow: View {
                 .labelsHidden()
 
             Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct CustomModelLivePreviewToggleRow: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: $isOn) {
+                Text("Live preview (sends audio every second)")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.primary)
+            }
+            .toggleStyle(.switch)
+
+            Text(
+                "Shows text while you speak by re-sending the last few seconds of audio to this endpoint. Best for fast or self-hosted servers; each preview is a billed request on paid APIs. The final transcription is unchanged."
+            )
+            .font(.caption)
+            .foregroundStyle(AppTheme.Text.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

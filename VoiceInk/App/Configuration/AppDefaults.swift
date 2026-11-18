@@ -22,6 +22,27 @@ enum CloudTranscriptionSettings {
     }
 }
 
+/// Tuning for the live preview of custom OpenAI-compatible models. There is no UI for these;
+/// they can be overridden with `defaults write` and are clamped to safe ranges.
+enum CustomEndpointLivePreviewSettings {
+    static let intervalKey = "CustomEndpointLivePreviewInterval"
+    static let windowKey = "CustomEndpointLivePreviewWindowSeconds"
+    static let defaultInterval: TimeInterval = 1.0
+    static let defaultWindowSeconds: Double = 12
+
+    /// Seconds between preview requests.
+    static var interval: TimeInterval {
+        let stored = UserDefaults.standard.double(forKey: intervalKey)
+        return stored > 0 ? min(max(stored, 0.5), 5) : defaultInterval
+    }
+
+    /// Longest stretch of recent audio sent in one preview request.
+    static var windowSeconds: Double {
+        let stored = UserDefaults.standard.double(forKey: windowKey)
+        return stored > 0 ? min(max(stored, 5), 30) : defaultWindowSeconds
+    }
+}
+
 enum OnboardingSettings {
     static let completedV2Key = "hasCompletedOnboardingV2"
     static let preparedV2Key = "hasPreparedOnboardingV2"

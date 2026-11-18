@@ -32,6 +32,7 @@ struct CustomModelBackup: Codable {
     let modelName: String
     let isMultilingualModel: Bool
     let supportedLanguages: [String: String]
+    let isLivePreviewEnabled: Bool?
     let apiKey: String?
 
     init(model: CustomCloudModel) {
@@ -43,6 +44,7 @@ struct CustomModelBackup: Codable {
         self.modelName = model.modelName
         self.isMultilingualModel = model.isMultilingualModel
         self.supportedLanguages = model.supportedLanguages
+        self.isLivePreviewEnabled = model.isLivePreviewEnabled
         self.apiKey = nil
     }
 
@@ -55,7 +57,8 @@ struct CustomModelBackup: Codable {
             apiEndpoint: apiEndpoint.trimmingCharacters(in: .whitespacesAndNewlines),
             modelName: modelName.trimmingCharacters(in: .whitespacesAndNewlines),
             isMultilingual: isMultilingualModel,
-            supportedLanguages: supportedLanguages
+            supportedLanguages: supportedLanguages,
+            isLivePreviewEnabled: isLivePreviewEnabled ?? false
         )
 
         if let apiKey, !apiKey.isEmpty {
