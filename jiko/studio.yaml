@@ -1,0 +1,8 @@
+# Daily on jiko: keep VoiceInk Local current with upstream VoiceInk releases (see voiceink-update.sh).
+# Deploy from the acompa branch:
+#   studioctl deploy ~/src/personal/VoiceInk/jiko --ref acompa
+# Status for the dash: ~/studio/status/voiceink-update.json (jiko.job-status/v1).
+# 04:00 local, between jiko-backup (03:15) and renew (04:30).
+name: voiceink-update
+run: ./voiceink-update.sh
+schedule: "0 4 * * *"

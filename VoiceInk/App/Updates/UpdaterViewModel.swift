@@ -27,13 +27,6 @@ final class UpdaterViewModel: NSObject, ObservableObject, SPUUpdaterDelegate {
     override init() {
         super.init()
 
-        #if ACOMPA_BUILD
-            // The Acompa build is updated by rebuilding it (scripts/acompa-release.sh). It must never
-            // fetch the official appcast, which would replace it with the official app.
-            logger.notice("Sparkle disabled in the Acompa build")
-            return
-        #endif
-
         let updater = updaterController.updater
 
         // The Dashboard-only implementation kept its own preference and forced
@@ -63,9 +56,6 @@ final class UpdaterViewModel: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 
     func setAutomaticallyChecksForUpdates(_ value: Bool) {
-        #if ACOMPA_BUILD
-            return
-        #endif
         guard automaticallyChecksForUpdates != value else { return }
         updaterController.updater.automaticallyChecksForUpdates = value
     }
@@ -81,9 +71,14 @@ final class UpdaterViewModel: NSObject, ObservableObject, SPUUpdaterDelegate {
 
     func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
         #if ACOMPA_BUILD
-            throw NSError(
-                domain: "com.acompahealth.voiceink.updates", code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "Updates are disabled in this build."])
+            // The Acompa build updates only from jiko's apps service. Refuse any other feed
+            // (above all upstream's appcast, which would replace this app with the official one).
+            guard updater.feedURL?.host == "apps.sawfish-sun.ts.net" else {
+                logger.error("Update check blocked reason=unexpected-feed")
+                throw NSError(
+                    domain: "com.acompahealth.voiceink.updates", code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: "Updates come only from apps.sawfish-sun.ts.net."])
+            }
         #endif
         // Protect every non-manual entry point, including a scheduled check
         // queued just before the user disabled automatic checks.

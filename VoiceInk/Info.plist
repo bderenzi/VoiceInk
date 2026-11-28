@@ -3,11 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>SUEnableInstallerLauncherService</key>
-	<false/>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://apps.sawfish-sun.ts.net/voiceink/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>I2yb49MeHX/pUMWALxbtzhvNWZzVakTYdYVIzbpRTc4=</string>
 	<key>LSUIElement</key>
 	<false/>
 	<key>SUEnableAutomaticChecks</key>
-	<false/>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>14400</integer>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>VoiceInk needs access to your microphone to record audio for transcription.</string>
 	<key>NSAppleEventsUsageDescription</key>
