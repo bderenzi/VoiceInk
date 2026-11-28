@@ -24,7 +24,11 @@ final class KeychainService {
     }
 
     private let logger = Logger(subsystem: "com.prakashjoshipax.voiceink", category: "KeychainService")
-    #if LOCAL_BUILD
+    #if ACOMPA_BUILD
+        private let service = "com.acompahealth.voiceink"
+        private let defaults = UserDefaults.standard
+        private let legacyLocalPrefix = "LocalKeychain_"
+    #elseif LOCAL_BUILD
         private let service = "com.prakashjoshipax.VoiceInk.Local"
         private let defaults = UserDefaults.standard
         private let legacyLocalPrefix = "LocalKeychain_"

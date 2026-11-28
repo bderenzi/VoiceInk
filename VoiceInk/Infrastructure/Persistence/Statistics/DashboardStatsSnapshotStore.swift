@@ -52,7 +52,7 @@ final class DashboardStatsSnapshotStore: @unchecked Sendable {
                 "Library/Application Support", isDirectory: true)
         let appSupportURL =
             appSupportRoot
-            .appendingPathComponent("com.prakashjoshipax.VoiceInk", isDirectory: true)
+            .appendingPathComponent(AppStorageLocation.directoryName, isDirectory: true)
         self.snapshotURL = appSupportURL.appendingPathComponent("dashboard-stats-snapshot.json")
     }
 

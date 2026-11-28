@@ -1,6 +1,11 @@
 import Foundation
 
-let voiceInkRefineXPCServiceName = "com.prakashjoshipax.VoiceInk.RefineXPC"
+#if ACOMPA_BUILD
+    // Must match the XPC target's PRODUCT_BUNDLE_IDENTIFIER in the Acompa build.
+    let voiceInkRefineXPCServiceName = "com.acompahealth.voiceink.RefineXPC"
+#else
+    let voiceInkRefineXPCServiceName = "com.prakashjoshipax.VoiceInk.RefineXPC"
+#endif
 let voiceInkRefineXPCErrorDomain = "com.prakashjoshipax.VoiceInk.RefineXPC"
 
 struct VoiceInkRefinePrepareRequest: Codable, Sendable {
