@@ -202,7 +202,7 @@ TEST_LOG="$STATE_DIR/test.log"
     CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
     CODE_SIGN_ENTITLEMENTS="$WT/VoiceInk/VoiceInk.local.entitlements" -only-testing:VoiceInkTests ) >"$TEST_LOG" 2>&1 \
     || fail "tests failed on $TAG (log: $TEST_LOG); nothing installed"
-grep -q "previewStreamsPartialsFromRealServer() passed" "$TEST_LOG" || fail "the live-preview integration test did not run (log: $TEST_LOG)"
+grep -q "previewStreamsPartialsFromRealServer()' passed" "$TEST_LOG" || fail "the live-preview integration test did not run (log: $TEST_LOG)"
 log "tests passed ($(grep -c 'Test case .* passed' "$TEST_LOG"))"
 
 # 4. Build, notarize, publish ----------------------------------------------------------------------------------------
