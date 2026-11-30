@@ -756,7 +756,7 @@ private struct CustomModelLivePreviewToggleRow: View {
             .toggleStyle(.switch)
 
             Text(
-                "Shows text while you speak by re-sending the last few seconds of audio to this endpoint. Best for fast or self-hosted servers; each preview is a billed request on paid APIs. The final transcription is unchanged."
+                "Shows text while you speak by re-sending the last few seconds of audio to this endpoint. Best for fast or self-hosted servers; each preview is a billed request on paid APIs. If the endpoint is slow (over 3 s per request), the preview slows down and then turns itself off for that recording. The final transcription is unchanged."
             )
             .font(.caption)
             .foregroundStyle(AppTheme.Text.secondary)
