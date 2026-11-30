@@ -8,6 +8,9 @@ import os
 /// request is in flight; ticks that come due while a request is running are skipped. Preview
 /// failures are logged and otherwise ignored.
 ///
+/// The cadence adapts to the endpoint (`CustomEndpointPreviewPacer`): slow requests stretch the
+/// interval, and two slow requests in a row turn the preview off for the rest of the recording.
+///
 /// The provider never produces the final transcript: `stopDisposition` is always
 /// `.useBatchFallback`, so the final text is the normal single upload of the full recording.
 final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvider {
@@ -26,6 +29,7 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
 
     private let interval: TimeInterval
     private let windowSeconds: Double
+    private let slowThreshold: TimeInterval
     private let requestTimeout: TimeInterval
 
     // 16 kHz mono PCM16 little-endian, as delivered by the recorder.
@@ -42,6 +46,7 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
     private var requestsWordTimestamps = true
     private var consecutiveFailures = 0
     private var lastPreviewText = ""
+    private var pacer: CustomEndpointPreviewPacer
 
     private var passCount = 0
     private var totalLatency: TimeInterval = 0
@@ -51,12 +56,16 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
 
     init(
         interval: TimeInterval = CustomEndpointLivePreviewSettings.interval,
-        windowSeconds: Double = CustomEndpointLivePreviewSettings.windowSeconds
+        windowSeconds: Double = CustomEndpointLivePreviewSettings.windowSeconds,
+        slowThreshold: TimeInterval = CustomEndpointLivePreviewSettings.slowThreshold
     ) {
         self.interval = interval
         self.windowSeconds = windowSeconds
-        // A preview that takes longer than a few ticks is no longer useful.
-        self.requestTimeout = max(3, interval * 4)
+        self.slowThreshold = slowThreshold
+        // A preview that takes longer than a few ticks is no longer useful. Wait a little past the slow
+        // threshold so that a slow endpoint is measured as slow instead of only timing out.
+        self.requestTimeout = max(3, interval * 4, slowThreshold + 1)
+        self.pacer = CustomEndpointPreviewPacer(configuredInterval: interval, slowThreshold: slowThreshold)
         self.stitcher = CustomEndpointPreviewStitcher(windowSeconds: windowSeconds)
 
         var continuation: AsyncStream<StreamingTranscriptionEvent>.Continuation!
@@ -85,6 +94,7 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
         requestsWordTimestamps = true
         consecutiveFailures = 0
         lastPreviewText = ""
+        pacer.reset()
         passCount = 0
         totalLatency = 0
         maxLatency = 0
@@ -93,7 +103,7 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
 
         eventsContinuation?.yield(.sessionStarted)
         logger.notice(
-            "Custom endpoint live preview started for \(customModel.displayName, privacy: .public) interval=\(self.interval, format: .fixed(precision: 2), privacy: .public)s window=\(self.windowSeconds, format: .fixed(precision: 1), privacy: .public)s"
+            "Custom endpoint live preview started for \(customModel.displayName, privacy: .public) interval=\(self.interval, format: .fixed(precision: 2), privacy: .public)s window=\(self.windowSeconds, format: .fixed(precision: 1), privacy: .public)s slowThreshold=\(self.slowThreshold, format: .fixed(precision: 1), privacy: .public)s"
         )
     }
 
@@ -176,9 +186,11 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
                 let shouldContinue = await self.runPreviewPass()
                 guard shouldContinue else { break }
 
-                // Keep a fixed cadence; ticks that came due during a slow request are skipped.
+                // Keep a steady cadence; ticks that came due during a slow request are skipped. The
+                // pacer stretches the interval while the endpoint is slow.
+                let currentInterval = self.pacer.interval
                 let elapsed = Date().timeIntervalSince(started)
-                delay = interval - elapsed.truncatingRemainder(dividingBy: interval)
+                delay = currentInterval - elapsed.truncatingRemainder(dividingBy: currentInterval)
             }
         }
     }
@@ -267,6 +279,9 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
                 trimBuffer(before: endTime - windowSeconds)
             }
 
+            // Show this pass's text even when the pacer stops the preview after it.
+            let decision = recordLatency(latency)
+
             logger.debug(
                 "Preview pass audio=\(Double(windowPCM.count / Self.bytesPerSample) / sampleRate, format: .fixed(precision: 2), privacy: .public)s latency=\(latency, format: .fixed(precision: 3), privacy: .public)s"
             )
@@ -275,7 +290,7 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
                 lastPreviewText = previewText
                 eventsContinuation?.yield(.partial(text: previewText))
             }
-            return true
+            return decision == .keepGoing
         } catch {
             if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
                 return false
@@ -293,6 +308,12 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
                 return true
             }
 
+            // A request that failed only after a long wait (usually a timeout) also counts as slow.
+            let elapsed = Date().timeIntervalSince(started)
+            if elapsed > slowThreshold, recordLatency(elapsed) == .stop {
+                return false
+            }
+
             consecutiveFailures += 1
             logger.notice(
                 "Live preview request failed (\(self.consecutiveFailures, privacy: .public)/\(self.maxConsecutiveFailures, privacy: .public)): \(error.localizedDescription, privacy: .public)"
@@ -303,6 +324,24 @@ final class CustomEndpointPreviewStreamingProvider: StreamingTranscriptionProvid
             }
             return true
         }
+    }
+
+    /// Feeds one request's latency to the pacer and logs when the cadence changes or the preview stops.
+    private func recordLatency(_ latency: TimeInterval) -> CustomEndpointPreviewPacer.Decision {
+        let previousInterval = pacer.interval
+        let decision = pacer.record(latency: latency)
+
+        if decision == .stop {
+            let observed = pacer.slowLatencies.map { String(format: "%.1f s", $0) }.joined(separator: ", ")
+            logger.notice(
+                "Live preview turned off for this recording: \(self.pacer.slowPassLimit, privacy: .public) requests in a row took longer than \(self.slowThreshold, format: .fixed(precision: 1), privacy: .public) s (\(observed, privacy: .public)). The endpoint is too slow for a live preview; the final transcript is not affected."
+            )
+        } else if abs(pacer.interval - previousInterval) >= 0.25 {
+            logger.notice(
+                "Live preview interval now \(self.pacer.interval, format: .fixed(precision: 2), privacy: .public)s (last request \(latency, format: .fixed(precision: 2), privacy: .public)s, configured \(self.interval, format: .fixed(precision: 2), privacy: .public)s)"
+            )
+        }
+        return decision
     }
 
     private func trimBuffer(before time: Double) {

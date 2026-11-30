@@ -29,6 +29,8 @@ enum CustomEndpointLivePreviewSettings {
     static let windowKey = "CustomEndpointLivePreviewWindowSeconds"
     static let defaultInterval: TimeInterval = 1.0
     static let defaultWindowSeconds: Double = 12
+    static let slowThresholdKey = "CustomEndpointLivePreviewSlowThreshold"
+    static let defaultSlowThreshold: TimeInterval = 3
 
     /// Seconds between preview requests.
     static var interval: TimeInterval {
@@ -40,6 +42,13 @@ enum CustomEndpointLivePreviewSettings {
     static var windowSeconds: Double {
         let stored = UserDefaults.standard.double(forKey: windowKey)
         return stored > 0 ? min(max(stored, 5), 30) : defaultWindowSeconds
+    }
+
+    /// A preview request slower than this (seconds) counts as slow. After two slow requests in a row
+    /// the preview turns itself off for that recording.
+    static var slowThreshold: TimeInterval {
+        let stored = UserDefaults.standard.double(forKey: slowThresholdKey)
+        return stored > 0 ? min(max(stored, 1), 15) : defaultSlowThreshold
     }
 }
 
