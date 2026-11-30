@@ -196,10 +196,12 @@ TEST_WAV="$STATE_DIR/preview-test.wav"
     "$(for i in 1 2 3 4 5 6 7 8; do echo "This is sentence number $i of a longer dictation test, which checks that the whole file is decoded without dropping any words along the way."; done)"
 log "running unit tests"
 TEST_LOG="$STATE_DIR/test.log"
+# The test host "VoiceInk Dev.app" is signed with the Acompa Apple Development identity (team HUYCRD9366), not
+# ad hoc: an ad-hoc signature changes every build, so macOS would forget its Accessibility/mic grants and prompt.
 ( cd "$WT" && TEST_RUNNER_VOICEINK_PREVIEW_TEST_URL="$SPEECH/v1/audio/transcriptions" TEST_RUNNER_VOICEINK_PREVIEW_TEST_WAV="$TEST_WAV" \
     xcodebuild test -project VoiceInk.xcodeproj -scheme VoiceInk -configuration Debug -destination platform=macOS \
     -derivedDataPath "$STATE_DIR/test-dd" -skipPackagePluginValidation -skipMacroValidation \
-    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+    CODE_SIGN_IDENTITY="Apple Development" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=HUYCRD9366 PROVISIONING_PROFILE_SPECIFIER= \
     CODE_SIGN_ENTITLEMENTS="$WT/VoiceInk/VoiceInk.local.entitlements" -only-testing:VoiceInkTests ) >"$TEST_LOG" 2>&1 \
     || fail "tests failed on $TAG (log: $TEST_LOG); nothing installed"
 grep -q "previewStreamsPartialsFromRealServer()' passed" "$TEST_LOG" || fail "the live-preview integration test did not run (log: $TEST_LOG)"
