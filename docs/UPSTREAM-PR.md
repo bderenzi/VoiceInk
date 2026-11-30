@@ -7,8 +7,9 @@ pull requests." So a PR would probably be closed. The better route is a **featur
 Beingpax/VoiceInk that links to the branch in the fork. The text below works as the issue body. It
 also works as a PR body if upstream starts taking PRs again.
 
-- Branch to propose: `bderenzi/VoiceInk:custom-endpoint-live-preview` (two commits on top of v2.27:
-  `f5d888e4` the feature, `fe75afff` an opt-in integration test). It has only the generic feature. It does **not** contain the `acompa` branch
+- Branch to propose: `bderenzi/VoiceInk:custom-endpoint-live-preview` (three commits on top of v2.27:
+  `f5d888e4` the feature, `fe75afff` an opt-in integration test, `34e99814` the slow-endpoint
+  self-check). It has only the generic feature. It does **not** contain the `acompa` branch
   (bundle id, signing, Sparkle off), and that must never go upstream.
 - Licence: VoiceInk is GPLv3. The fork is public, so the source is available.
 
@@ -16,7 +17,7 @@ also works as a PR body if upstream starts taking PRs again.
 
 ## Title
 
-Live preview for custom OpenAI-compatible transcription models (opt-in)
+Live preview for custom OpenAI-compatible transcription models (opt-in, turns itself off on slow endpoints)
 
 ## Body
 
@@ -44,17 +45,27 @@ When it is on:
   to showing the transcript of the recent window only.
 - At most one request is in flight. Ticks that come due during a slow request are skipped. After
   5 failures in a row, the preview pauses for that recording. Preview errors never reach the user.
+- **Self-check for slow models.** Some models (for example Whisper-style models that always process
+  a 30 s window) take seconds per request, however short the audio. `CustomEndpointPreviewPacer`
+  measures each request. The interval becomes `max(configured, 1.5 × smoothed latency)`, so it
+  stretches while the endpoint is slow and comes back to the configured value when it is fast again.
+  If 2 requests in a row take longer than 3 s (a timeout counts too), the preview turns itself off for
+  that recording and logs why. The toggle text tells the user this. One slow request, such as a cold
+  start, is tolerated.
 - On stop, `stopDisposition` is always `.useBatchFallback`. So the **final transcript is the same
   single full-recording upload as today**, and dictionary, replacements and enhancement are unchanged.
 - The toggle text warns that each preview is a separate request. On paid APIs that costs money, so the
-  feature is aimed at fast or self-hosted servers. Interval and window can be tuned with
-  `defaults write` (`CustomEndpointLivePreviewInterval`, `CustomEndpointLivePreviewWindowSeconds`).
+  feature is aimed at fast or self-hosted servers. Interval, window and slow threshold can be tuned
+  with `defaults write` (`CustomEndpointLivePreviewInterval`, `CustomEndpointLivePreviewWindowSeconds`,
+  `CustomEndpointLivePreviewSlowThreshold`).
   There is no UI for them, and the values are clamped.
 - Backups carry the new field (it is optional, so older backups still import).
 
-**Files.** 9 files, +659/−20. The new files are the provider and the stitcher, plus
-`Tests/VoiceInkTests/CustomEndpointLivePreviewTests.swift`. The tests cover the WAV header, the stitcher
-confirming and sliding, a silent pass, legacy decode defaulting to off, and the round trip. An opt-in integration test
+**Files.** 12 files, +921/−20. The new files are the provider, the stitcher and the pacer, plus
+`Tests/VoiceInkTests/CustomEndpointLivePreviewTests.swift` and `CustomEndpointPreviewPacerTests.swift`.
+The tests cover the WAV header, the stitcher confirming and sliding, a silent pass, legacy decode
+defaulting to off, the round trip, and the pacer (back-off, recovery, turning off after two slow
+requests, a fast request resetting the count, the clamped setting), without any network. An opt-in integration test
 (`CustomEndpointLivePreviewIntegrationTests`, skipped unless `VOICEINK_PREVIEW_TEST_URL` and
 `VOICEINK_PREVIEW_TEST_WAV` are set) streams a 62 s WAV through the provider against a real server and
 checks that partials arrive.
