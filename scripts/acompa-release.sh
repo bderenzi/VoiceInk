@@ -139,7 +139,14 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 # 4. Publish for Sparkle -------------------------------------------------------------------------------------------
 if [ "$PUBLISH" = 1 ]; then
     log "Publishing $ZIPNAME and appcast.xml to $APPS_DIR"
-    sig="$("$SPARKLE_BIN/sign_update" --account "$SPARKLE_ACCOUNT" "$ZIP")" || fail "sign_update failed"
+    # The keychain item trusts only generate_keys (it made the item). sign_update reading it directly would make
+    # macOS show a keychain prompt, which a nightly job must never do. So generate_keys exports the key into a
+    # private temporary folder, sign_update reads that file, and the folder is deleted at once.
+    KEYDIR="$(umask 077; mktemp -d "${TMPDIR:-/tmp}/voiceink-sparkle.XXXXXX")"
+    trap 'rm -rf "$KEYDIR"' EXIT
+    "$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" -x "$KEYDIR/key" >/dev/null || fail "cannot export the Sparkle key"
+    sig="$("$SPARKLE_BIN/sign_update" --ed-key-file "$KEYDIR/key" "$ZIP")" || { rm -rf "$KEYDIR"; fail "sign_update failed"; }
+    rm -rf "$KEYDIR"
     ed="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' <<<"$sig")"
     [ -n "$ed" ] || fail "sign_update printed no signature"
     len="$(stat -f %z "$ZIP")"
